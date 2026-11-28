@@ -36,6 +36,11 @@ form.addEventListener('submit', async event => {
     service: value('type'), pickup_date: value('date'), pickup_time: value('time'), pickup_timezone: value('timezone'),
     passengers: Number(value('passengers')), pickup: value('pickup'), destination: value('dropoff'), notes: value('notes'), consent: $('consent').checked, website: value('website')
   };
+  const { data: { session } } = await (async () => {
+    if (!config.url || !config.publishableKey) return { data: { session: null } };
+    const { createClient } = await import('@supabase/supabase-js');
+    return createClient(config.url, config.publishableKey, { auth: { persistSession: true, storage: window.sessionStorage, detectSessionInUrl: false } }).auth.getSession();
+  })();
   sending = true;
   const controls = [...form.querySelectorAll('input,select,textarea,button')];
   controls.forEach(control => control.disabled = true);
@@ -43,7 +48,7 @@ form.addEventListener('submit', async event => {
   $('booking-status').textContent = 'Sending your request…';
   try {
     const response = await fetch(config.url + '/functions/v1/submit-ride', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: config.functionKey, Authorization: 'Bearer ' + config.functionKey },
+      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: config.functionKey, Authorization: 'Bearer ' + (session?.access_token || config.functionKey) },
       body: JSON.stringify(payload), signal: AbortSignal.timeout(20000)
     });
     const data = await response.json();

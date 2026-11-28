@@ -22,6 +22,12 @@ Deno.serve(async (request: Request) => {
     ride.customer_token_hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(trackingToken)))).map(b => b.toString(16).padStart(2, '0')).join('');
     const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
     const db = createClient(Deno.env.get('SUPABASE_URL')!, secret, { auth: { persistSession: false, autoRefreshToken: false } });
+    const authorization = request.headers.get('authorization') || '';
+    const accessToken = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+    if (accessToken) {
+      const { data } = await db.auth.getUser(accessToken);
+      if (data.user) ride.customer_user_id = data.user.id;
+    }
     // Salted identifiers limit repeat submissions without storing raw network addresses.
     const hash = async (value: string) => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret + ':' + value)))).map(b => b.toString(16).padStart(2, '0')).join('');
     const ip = request.headers.get('x-forwarded-for')?.split(',').pop()?.trim() || 'unknown';
